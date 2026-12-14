@@ -72,7 +72,31 @@ visually — warm night lighting and profile angles depress the score
 even for the same person. Only run this on faces you generated or have
 rights to process; it is a consistency check, not identification.
 
-### 4. Combined report
+### 4. Subtitle boundary check
+
+```bash
+ai-video-qc subtitles captions.srt --fix captions.fixed.srt
+```
+
+ffmpeg `drawtext between(t,a,b)` includes both endpoints, so a cue
+ending exactly when the next starts double-draws the boundary frame —
+both sentences garbled on one frame. This flags shared endpoints,
+overlaps and bad durations, and `--fix` writes a copy with touching
+cue ends pulled back 0.02 s.
+
+### 5. Chroma-key alpha check
+
+```bash
+ai-video-qc chroma keyed-product.png
+# {"bbox": [...], "mean_alpha": 1.0, "verdict": "clean"}
+```
+
+Measures mean alpha **inside the subject's bounding box**, not the
+whole frame: a bad key can show 87.7% transparent pixels while the
+product body sits at alpha 0.45, dark and speckled. `>= 0.95` clean,
+`< 0.80` the key is eating the subject.
+
+### 6. Combined report
 
 ```bash
 ai-video-qc report clip.mp4 --language zh --expect "你的台词…" > qc.json
@@ -109,7 +133,11 @@ Whisper, InsightFace) and download from their official sources.
 2. **台词**：配音说错词、尤其说错数字（`transcribe`，转写后和剧本比对，
    单独报缺失的数字）；
 3. **换脸**：分段生成时主播换了个人（`face`，跨镜头人脸相似度，
-   >0.7 同人、<0.6 大概率换人、中间靠肉眼）。
+   >0.7 同人、<0.6 大概率换人、中间靠肉眼）；
+4. **字幕边界**：相邻两句首尾相接会在交界帧叠字（`subtitles`，
+   可自动修复）；
+5. **绿幕抠像**：整帧透明率看着对、产品内部却被吃掉（`chroma`，
+   测主体框内平均 alpha）。
 
 安装：`pip install "ai-video-qc[all]"`；用法见上方英文示例。
 经验教训（字幕边界帧、绿幕抠像要测产品内部 alpha 等）见

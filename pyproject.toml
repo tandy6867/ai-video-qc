@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-video-qc"
-version = "0.1.0"
+version = "0.2.0"
 description = "CPU-only quality checks for AI-generated talking-head videos: mouth movement, narration words, same-face across shots."
 readme = "README.md"
 license = { text = "MIT" }
@@ -20,6 +20,7 @@ classifiers = [
 mouth = ["mediapipe", "opencv-python", "numpy"]
 transcribe = ["faster-whisper"]
 face = ["insightface", "onnxruntime", "opencv-python", "numpy"]
+chroma = ["opencv-python", "numpy"]
 all = ["mediapipe", "opencv-python", "numpy", "faster-whisper", "insightface", "onnxruntime"]
 
 [project.scripts]

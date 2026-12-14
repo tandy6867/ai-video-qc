@@ -1,4 +1,4 @@
-"""Command-line interface: ai-video-qc {mouth,transcribe,face,report}."""
+"""Command-line interface: ai-video-qc {mouth,transcribe,face,subtitles,chroma,report}."""
 
 from __future__ import annotations
 
@@ -57,6 +57,36 @@ def cmd_face(args) -> int:
     return 1 if result["verdict"] == "different" else 0
 
 
+def cmd_subtitles(args) -> int:
+    from pathlib import Path
+
+    from .subtitles import check_cues, fix_cues, parse_srt, render_srt
+
+    cues = parse_srt(Path(args.srt).read_text(encoding="utf-8-sig"))
+    problems = check_cues(cues)
+    out = {"file": args.srt, "cues": len(cues), "problems": problems,
+           "ok": not problems}
+    if args.fix:
+        Path(args.fix).write_text(render_srt(fix_cues(cues, guard=args.guard)),
+                                  encoding="utf-8")
+        out["fixed_file"] = args.fix
+    _print_json(out)
+    return 0 if not problems else 1
+
+
+def cmd_chroma(args) -> int:
+    from .chroma import check_image
+
+    bbox = None
+    if args.bbox:
+        bbox = tuple(int(v) for v in args.bbox.split(","))
+        if len(bbox) != 4:
+            raise SystemExit("--bbox must be x,y,w,h")
+    result = check_image(args.image, bbox=bbox)
+    _print_json(result)
+    return 1 if result["verdict"] in ("damaged", "no_alpha_channel", "empty") else 0
+
+
 def cmd_report(args) -> int:
     """One JSON report: mouth timeline summary + optional transcript check."""
     from .mouth import mouth_timeline, summarise
@@ -110,6 +140,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("video_b")
     p.add_argument("t_b", type=float, help="timestamp in video B (seconds)")
     p.set_defaults(func=cmd_face)
+
+    p = sub.add_parser("subtitles", help="subtitle boundary check (shared endpoints)")
+    p.add_argument("srt")
+    p.add_argument("--fix", default=None, help="write a fixed SRT to this path")
+    p.add_argument("--guard", type=float, default=0.02,
+                   help="seconds to pull touching cue ends back (default 0.02)")
+    p.set_defaults(func=cmd_subtitles)
+
+    p = sub.add_parser("chroma", help="chroma-key alpha check inside the subject")
+    p.add_argument("image", help="keyed still with alpha channel (PNG/WebP)")
+    p.add_argument("--bbox", default=None, help="subject box x,y,w,h (default: auto)")
+    p.set_defaults(func=cmd_chroma)
 
     p = sub.add_parser("report", help="combined JSON quality report")
     p.add_argument("video")
